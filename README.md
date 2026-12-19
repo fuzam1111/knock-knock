@@ -19,7 +19,7 @@
 - Optional mouse interaction, horror mode, dark theme, volume control
 - No network requests
 
-The app interface is currently in Turkish.
+The interface is in English; Turkish can be picked from the menu bar under **Language / Dil**.
 
 ## Download
 Get `Knock-Knock-1.0.zip` from [Releases](https://github.com/fuzam1111/knock-knock/releases/latest) (Apple Silicon, macOS 13+), unzip and move the app to Applications. Sounds are not included.
@@ -78,4 +78,4 @@ Hazır uygulama: [Releases](https://github.com/fuzam1111/knock-knock/releases/la
 Kaynaktan derlemek için macOS 13+ ve Xcode Command Line Tools gerekir. Yukarıdaki komutları çalıştır; menü çubuğundaki el simgesine tıkla. Sesler depoda yok: yukarıdaki tablodaki dosyaları `ses/` klasörüne koyup yeniden derle.
 
 ## Kısayollar
-Menü açıkken `1`–`6` olayları tetikler; `Esc` ön plan modundan çıkar.
+Arayüz İngilizce açılır; Türkçe için menü çubuğunda **Language / Dil** → Türkçe. Menü açıkken `1`–`6` olayları tetikler; `Esc` ön plan modundan çıkar.

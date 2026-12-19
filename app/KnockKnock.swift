@@ -56,6 +56,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     // Web dosyaları uygulama paketinden okunur.
     var webRoot: URL { Bundle.main.resourceURL!.appendingPathComponent("web") }
 
+    // arayüz dili: varsayılan İngilizce, menüden Türkçe seçilebilir
+    var lang: String { get { d.string(forKey: "lang") ?? "en" } set { d.set(newValue, forKey: "lang") } }
+    func L(_ en: String, _ tr: String) -> String { lang == "tr" ? tr : en }
+
     // kalıcı durum
     var fare: Bool { get { d.bool(forKey: "fare") } set { d.set(newValue, forKey: "fare") } }
     var korku: Bool { get { d.bool(forKey: "korku") } set { d.set(newValue, forKey: "korku") } }
@@ -100,7 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         desk.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         desk.hasShadow = false
         desk.isReleasedWhenClosed = false
-        web = makeWeb(frame: NSRect(origin: .zero, size: scr.frame.size), query: "app=1", handler: true)
+        web = makeWeb(frame: NSRect(origin: .zero, size: scr.frame.size), query: "app=1&lang=\(lang)", handler: true)
         web.navigationDelegate = self
         web.autoresizingMask = [.width, .height]
         desk.contentView = web
@@ -297,7 +301,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     // MARK: menü
     func buildMenu() {
-        status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        if status == nil { status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength) }
+        items = [:]; olayBtn = [:]
         if let b = status.button {
             b.image = NSImage(systemSymbolName: "hand.raised.fill", accessibilityDescription: "Knock Knock")
             b.image?.isTemplate = true
@@ -308,27 +313,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         func toggle(_ key: String, _ t: String, _ sel: Selector) {
             let i = NSMenuItem(title: t, action: sel, keyEquivalent: ""); i.target = self; m.addItem(i); items[key] = i
         }
-        toggle("fare", "Fare etkileşimi", #selector(tFare))
-        toggle("korku", "Korku modu (ekran koruyucu)", #selector(tKorku))
+        toggle("fare", L("Mouse interaction", "Fare etkileşimi"), #selector(tFare))
+        toggle("korku", L("Horror mode (screensaver)", "Korku modu (ekran koruyucu)"), #selector(tKorku))
         m.addItem(.separator())
-        toggle("ses", "Ses", #selector(tSes))
+        toggle("ses", L("Sound", "Ses"), #selector(tSes))
         // ses düzeyi kaydırıcısı
         let v = NSView(frame: NSRect(x: 0, y: 0, width: 230, height: 30))
-        let lbl = NSTextField(labelWithString: "Ses düzeyi"); lbl.font = .menuFont(ofSize: 13); lbl.frame = NSRect(x: 20, y: 6, width: 80, height: 18)
+        let lbl = NSTextField(labelWithString: L("Volume", "Ses düzeyi")); lbl.font = .menuFont(ofSize: 13); lbl.frame = NSRect(x: 20, y: 6, width: 80, height: 18)
         let sl = NSSlider(value: vol, minValue: 0, maxValue: 1, target: self, action: #selector(volChanged(_:)))
         sl.isContinuous = true; sl.frame = NSRect(x: 100, y: 5, width: 115, height: 20)
         v.addSubview(lbl); v.addSubview(sl)
         let vi = NSMenuItem(); vi.view = v; m.addItem(vi)
         m.addItem(.separator())
-        toggle("onde", "Ön planda göster (Esc ile çık)", #selector(tOnde))
-        toggle("koyu", "Koyu tema", #selector(tKoyu))
-        let ai = NSMenuItem(title: "Ayarlar…", action: #selector(openAyar), keyEquivalent: ","); ai.target = self; m.addItem(ai)
+        toggle("onde", L("Show in front (Esc to exit)", "Ön planda göster (Esc ile çık)"), #selector(tOnde))
+        toggle("koyu", L("Dark theme", "Koyu tema"), #selector(tKoyu))
+        let ai = NSMenuItem(title: L("Settings…", "Ayarlar…"), action: #selector(openAyar), keyEquivalent: ","); ai.target = self; m.addItem(ai)
         m.addItem(.separator())
-        let ri = NSMenuItem(title: "Yenile (kodu yeniden yükle)", action: #selector(yenile), keyEquivalent: "r"); ri.target = self; m.addItem(ri)
-        let q = NSMenuItem(title: "Çıkış", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"); m.addItem(q)
+        let ri = NSMenuItem(title: L("Reload", "Yenile (kodu yeniden yükle)"), action: #selector(yenile), keyEquivalent: "r"); ri.target = self; m.addItem(ri)
+        let li = NSMenuItem(title: "Language / Dil", action: nil, keyEquivalent: ""); let lm = NSMenu()
+        for (code, ad) in [("en", "English"), ("tr", "Türkçe")] {
+            let i = NSMenuItem(title: ad, action: #selector(dilSec(_:)), keyEquivalent: ""); i.target = self; i.representedObject = code; i.state = lang == code ? .on : .off; lm.addItem(i)
+        }
+        li.submenu = lm; m.addItem(li)
+        let q = NSMenuItem(title: L("Quit", "Çıkış"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"); m.addItem(q)
         m.delegate = self
         status.menu = m
         refreshChecks()
+    }
+    @objc func dilSec(_ i: NSMenuItem) {
+        guard let code = i.representedObject as? String, code != lang else { return }
+        lang = code
+        DispatchQueue.main.async { [self] in
+            buildMenu()
+            for k in tekrarOn { olayBtn[k]?.state = .on }
+            if masaustu { masaBtn?.state = .on; masaBtn?.title = L("Stop on desktop  6", "Masaüstünde durdur  6") }
+            if let w = ayarWin { w.close() }
+            web.load(URLRequest(url: URL(string: "camel://app/index.html?app=1&lang=\(lang)")!))
+        }
     }
     func refreshChecks() {
         items["fare"]?.state = fare ? .on : .off
@@ -348,7 +369,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc func onar() { js("camel.unlock();camel.onar()") }
 
     // MARK: olay paneli (menünün üstü): 3 otomatik tekrarlı olay + 2 tek seferlik iş, rakam kısayollu
-    let olayTanim: [(key: String, ad: String, no: String)] = [("bang", "Yumruk", "1"), ("smear", "Kanlı el", "2"), ("scratch", "Pençe", "3")]
+    var olayTanim: [(key: String, ad: String, no: String)] { [("bang", L("Punch", "Yumruk"), "1"), ("smear", L("Blood", "Kanlı el"), "2"), ("scratch", L("Claw", "Pençe"), "3")] }
     var olayBtn: [String: NSButton] = [:]
     var tekrarOn: Set<String> = []
     var tekrarTimers: [String: Timer] = [:]
@@ -381,10 +402,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             b.addSubview(iv); b.addSubview(lb)
             v.addSubview(b); olayBtn[t.key] = b
         }
-        let o = NSButton(title: "Camı onar  4", target: self, action: #selector(onarBtn)); o.frame = NSRect(x: 10, y: 58, width: 108, height: 32)
-        let c = NSButton(title: "Ekranı temizle  5", target: self, action: #selector(temizleBtn)); c.frame = NSRect(x: 122, y: 58, width: 108, height: 32)
+        let o = NSButton(title: L("Fix glass  4", "Camı onar  4"), target: self, action: #selector(onarBtn)); o.frame = NSRect(x: 10, y: 58, width: 108, height: 32)
+        let c = NSButton(title: L("Clean screen  5", "Ekranı temizle  5"), target: self, action: #selector(temizleBtn)); c.frame = NSRect(x: 122, y: 58, width: 108, height: 32)
         for b in [o, c] { b.bezelStyle = .rounded; b.font = .systemFont(ofSize: 11); v.addSubview(b) }
-        let m = NSButton(title: "Masaüstünde hemen başlat  6", target: self, action: #selector(masaustuBtn(_:))); m.frame = NSRect(x: 10, y: 14, width: 220, height: 32)
+        let m = NSButton(title: L("Start on desktop now  6", "Masaüstünde hemen başlat  6"), target: self, action: #selector(masaustuBtn(_:))); m.frame = NSRect(x: 10, y: 14, width: 220, height: 32)
         m.bezelStyle = .rounded; m.setButtonType(.pushOnPushOff); m.font = .systemFont(ofSize: 11); v.addSubview(m); masaBtn = m
         return v
     }
@@ -396,7 +417,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     func setMasaustu(_ on: Bool) {
         masaustu = on
         masaBtn?.state = on ? .on : .off
-        masaBtn?.title = on ? "Masaüstünde durdur  6" : "Masaüstünde hemen başlat  6"
+        masaBtn?.title = on ? L("Stop on desktop  6", "Masaüstünde durdur  6") : L("Start on desktop now  6", "Masaüstünde hemen başlat  6")
         if on {
             if !korku { korku = true; masaKorkuAuto = true; refreshChecks() }
             js("camel.set({korku:true})")
@@ -463,32 +484,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             birimler[key] = birim; defler[key] = def; kontrolGoster(key)
         }
         sliders = [:]; valLabels = [:]
-        baslik("Ekran koruyucu")
-        let ek = kutu("Ekran koruyucu olarak çalış (boşta kalınca, açık pencereler olsa da başlar)", ssOn, #selector(ssOnDegisti(_:))); _ = ek
-        y -= 30; let bl = NSTextField(labelWithString: "Şu kadar boşta kalınca başlat:"); bl.font = .systemFont(ofSize: 12); bl.frame = NSRect(x: X + 18, y: y + 4, width: 200, height: 16); root.addSubview(bl)
+        baslik(L("Screensaver", "Ekran koruyucu"))
+        let ek = kutu(L("Run as screensaver (starts when idle, even with windows open)", "Ekran koruyucu olarak çalış (boşta kalınca, açık pencereler olsa da başlar)"), ssOn, #selector(ssOnDegisti(_:))); _ = ek
+        y -= 30; let bl = NSTextField(labelWithString: L("Start after being idle for:", "Şu kadar boşta kalınca başlat:")); bl.font = .systemFont(ofSize: 12); bl.frame = NSRect(x: X + 18, y: y + 4, width: 200, height: 16); root.addSubview(bl)
         let pop = NSPopUpButton(frame: NSRect(x: X + 225, y: y, width: 150, height: 26), pullsDown: false)
-        pop.addItems(withTitles: ["30 saniye", "1 dakika", "2 dakika", "5 dakika", "10 dakika", "20 dakika", "30 dakika", "1 saat", "Hiçbir zaman"])
+        pop.addItems(withTitles: lang == "tr" ? ["30 saniye", "1 dakika", "2 dakika", "5 dakika", "10 dakika", "20 dakika", "30 dakika", "1 saat", "Hiçbir zaman"]
+            : ["30 seconds", "1 minute", "2 minutes", "5 minutes", "10 minutes", "20 minutes", "30 minutes", "1 hour", "Never"])
         pop.selectItem(at: baslatDegerler.firstIndex(of: baslat) ?? 2); pop.target = self; pop.action = #selector(baslatDegisti(_:)); root.addSubview(pop); baslatPop = pop
-        _ = kutu("Başlayınca korku modunu otomatik aç, bitince kapat", ssKorku, #selector(ssKorkuDegisti(_:)))
-        _ = kutu("Fare hareket edince kapat", ssMouse, #selector(ssMouseDegisti(_:)))
-        _ = kutu("Tuşa basılınca ya da tıklanınca kapat  (Esc her zaman kapatır)", ssKey, #selector(ssKeyDegisti(_:)))
-        _ = kutu("Çalışırken Mac ekranı uykuya geçmesin", uyanik, #selector(uyanikDegisti(_:)))
-        kaydirici("Uykuya geçme süresi", "Ekran koruyucu bu kadar çalıştıktan sonra kapanır, Mac ekranı kendi uyku ayarına döner (0 = hiç kapanma)", 0, 240, "dk", "uyku", 0)
-        y -= 34; let pb = NSButton(title: "Şimdi başlat (önizleme)", target: self, action: #selector(ssSimdi)); pb.bezelStyle = .rounded; pb.frame = NSRect(x: X, y: y, width: 190, height: 28); root.addSubview(pb)
+        _ = kutu(L("Turn horror mode on when it starts, off when it ends", "Başlayınca korku modunu otomatik aç, bitince kapat"), ssKorku, #selector(ssKorkuDegisti(_:)))
+        _ = kutu(L("Close when the mouse moves", "Fare hareket edince kapat"), ssMouse, #selector(ssMouseDegisti(_:)))
+        _ = kutu(L("Close on key press or click  (Esc always closes)", "Tuşa basılınca ya da tıklanınca kapat  (Esc her zaman kapatır)"), ssKey, #selector(ssKeyDegisti(_:)))
+        _ = kutu(L("Keep the Mac display awake while running", "Çalışırken Mac ekranı uykuya geçmesin"), uyanik, #selector(uyanikDegisti(_:)))
+        kaydirici(L("Sleep after", "Uykuya geçme süresi"), L("The screensaver closes after this long and the display follows its own sleep setting (0 = never)", "Ekran koruyucu bu kadar çalıştıktan sonra kapanır, Mac ekranı kendi uyku ayarına döner (0 = hiç kapanma)"), 0, 240, L("min", "dk"), "uyku", 0)
+        y -= 34; let pb = NSButton(title: L("Start now (preview)", "Şimdi başlat (önizleme)"), target: self, action: #selector(ssSimdi)); pb.bezelStyle = .rounded; pb.frame = NSRect(x: X, y: y, width: 190, height: 28); root.addSubview(pb)
         y -= 10
-        baslik("Şu durumlarda başlama")
-        _ = kutu("Video / film oynarken (tarayıcıda da) başlama", engelVideo, #selector(engelVideoDegisti(_:)))
-        _ = kutu("Başka bir uygulama tam ekranken (film, görsel, sunum) başlama", engelTam, #selector(engelTamDegisti(_:)))
+        baslik(L("Don't start when", "Şu durumlarda başlama"))
+        _ = kutu(L("Don't start while a video is playing (browsers too)", "Video / film oynarken (tarayıcıda da) başlama"), engelVideo, #selector(engelVideoDegisti(_:)))
+        _ = kutu(L("Don't start while another app is full screen", "Başka bir uygulama tam ekranken (film, görsel, sunum) başlama"), engelTam, #selector(engelTamDegisti(_:)))
         y -= 6
-        baslik("Olaylar")
-        kaydirici("Otomatik tekrar aralığı", "Yumruk / kanlı el / pençe düğmeleri bu aralıkla tekrarlar", 3, 120, "sn", "tekrar", 10)
-        kaydirici("Elle tetiklemede sesli kalma", "Düğme ya da tuşla başlatılan işte ses bu kadar açık kalır", 5, 120, "sn", "sesSure", 20)
-        y -= 34; let rs = NSButton(title: "Varsayılanlar", target: self, action: #selector(kontrolSifirla)); rs.bezelStyle = .rounded; rs.frame = NSRect(x: X, y: y, width: 120, height: 28); root.addSubview(rs)
+        baslik(L("Events", "Olaylar"))
+        kaydirici(L("Auto repeat interval", "Otomatik tekrar aralığı"), L("The punch / blood / claw buttons repeat at this interval", "Yumruk / kanlı el / pençe düğmeleri bu aralıkla tekrarlar"), 3, 120, L("s", "sn"), "tekrar", 10)
+        kaydirici(L("Sound after manual trigger", "Elle tetiklemede sesli kalma"), L("Sound stays on this long for events started by button or key", "Düğme ya da tuşla başlatılan işte ses bu kadar açık kalır"), 5, 120, L("s", "sn"), "sesSure", 20)
+        y -= 34; let rs = NSButton(title: L("Defaults", "Varsayılanlar"), target: self, action: #selector(kontrolSifirla)); rs.bezelStyle = .rounded; rs.frame = NSRect(x: X, y: y, width: 120, height: 28); root.addSubview(rs)
         return root
     }
     func kontrolGoster(_ k: String) {
         let v = num(k, defler[k] ?? 0); sliders[k]?.doubleValue = v
-        valLabels[k]?.stringValue = (k == "uyku" && v == 0) ? "hiç" : "\(Int(v)) \(birimler[k] ?? "")"
+        valLabels[k]?.stringValue = (k == "uyku" && v == 0) ? L("never", "hiç") : "\(Int(v)) \(birimler[k] ?? "")"
     }
     @objc func kontrolDegisti(_ s: NSSlider) {
         guard let k = s.identifier?.rawValue else { return }
@@ -514,16 +536,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc func openAyar() {
         if let w = ayarWin { NSApp.activate(ignoringOtherApps: true); w.makeKeyAndOrderFront(nil); return }
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 700), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
-        w.title = "Knock Knock — Ayarlar"
+        w.title = L("Knock Knock — Settings", "Knock Knock — Ayarlar")
         w.isReleasedWhenClosed = false
         w.delegate = self
         let tv = NSTabView(frame: w.contentView!.bounds)
         tv.autoresizingMask = [.width, .height]
         let inner = NSSize(width: 960, height: 640)
-        let t1 = NSTabViewItem(identifier: "ss"); t1.label = "Ekran koruyucu"; t1.view = buildEkranKoruyucu(inner)
-        let t2 = NSTabViewItem(identifier: "gorunum"); t2.label = "Görünüm ve eller"
+        let t1 = NSTabViewItem(identifier: "ss"); t1.label = L("Screensaver", "Ekran koruyucu"); t1.view = buildEkranKoruyucu(inner)
+        let t2 = NSTabViewItem(identifier: "gorunum"); t2.label = L("Look and hands", "Görünüm ve eller")
         let holder = NSView(frame: NSRect(origin: .zero, size: inner)); holder.autoresizingMask = [.width, .height]
-        let a = makeWeb(frame: holder.bounds, query: "ayar=1", handler: true)
+        let a = makeWeb(frame: holder.bounds, query: "ayar=1&lang=\(lang)", handler: true)
         a.navigationDelegate = self
         a.autoresizingMask = [.width, .height]
         holder.addSubview(a); t2.view = holder
