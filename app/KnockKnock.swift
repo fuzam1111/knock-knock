@@ -60,6 +60,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     var lang: String { get { d.string(forKey: "lang") ?? "en" } set { d.set(newValue, forKey: "lang") } }
     func L(_ en: String, _ tr: String) -> String { lang == "tr" ? tr : en }
 
+    // sürüm denetimi: açılışta ve günde bir GitHub'daki son sürüme bakar; yeniyse menüde gösterir (indirme/kurma yapmaz)
+    let surumAPI = URL(string: "https://api.github.com/repos/fuzam1111/knock-knock/releases/latest")!
+    let surumSayfasi = URL(string: "https://github.com/fuzam1111/knock-knock/releases/latest")!
+    var yeniSurum: String?
+    func surumDenetle() {
+        let benim = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+        URLSession.shared.dataTask(with: surumAPI) { [weak self] data, _, _ in
+            guard let data = data, let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let tag = o["tag_name"] as? String else { return } // ağ yoksa sessiz
+            let v = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
+            guard v.compare(benim, options: .numeric) == .orderedDescending else { return }
+            DispatchQueue.main.async { self?.yeniSurum = v; self?.buildMenu() }
+        }.resume()
+    }
+    @objc func surumAc() { NSWorkspace.shared.open(surumSayfasi) }
+
     // kalıcı durum
     var fare: Bool { get { d.bool(forKey: "fare") } set { d.set(newValue, forKey: "fare") } }
     var korku: Bool { get { d.bool(forKey: "korku") } set { d.set(newValue, forKey: "korku") } }
@@ -111,6 +127,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         applyLevel()
         NotificationCenter.default.addObserver(self, selector: #selector(screensChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
         buildMenu()
+        surumDenetle()
+        Timer.scheduledTimer(withTimeInterval: 86400, repeats: true) { [weak self] _ in self?.surumDenetle() }
         applyFare()
         js("camel.sessiz(true)")
         Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.sesKontrol() }
@@ -308,6 +326,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             b.image?.isTemplate = true
         }
         let m = NSMenu()
+        if let v = yeniSurum {
+            let u = NSMenuItem(title: L("New version available: \(v)", "Yeni sürüm var: \(v)"), action: #selector(surumAc), keyEquivalent: ""); u.target = self; m.addItem(u); m.addItem(.separator())
+        }
         let pi = NSMenuItem(); pi.view = buildOlayPanel(); m.addItem(pi)
         m.addItem(.separator())
         func toggle(_ key: String, _ t: String, _ sel: Selector) {
@@ -338,6 +359,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         let q = NSMenuItem(title: L("Quit", "Çıkış"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"); m.addItem(q)
         m.delegate = self
         status.menu = m
+        for k in tekrarOn { olayBtn[k]?.state = .on }
+        if masaustu { masaBtn?.state = .on; masaBtn?.title = L("Stop on desktop  6", "Masaüstünde durdur  6") }
         refreshChecks()
     }
     @objc func dilSec(_ i: NSMenuItem) {
@@ -345,8 +368,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         lang = code
         DispatchQueue.main.async { [self] in
             buildMenu()
-            for k in tekrarOn { olayBtn[k]?.state = .on }
-            if masaustu { masaBtn?.state = .on; masaBtn?.title = L("Stop on desktop  6", "Masaüstünde durdur  6") }
             if let w = ayarWin { w.close() }
             web.load(URLRequest(url: URL(string: "camel://app/index.html?app=1&lang=\(lang)")!))
         }

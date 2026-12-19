@@ -17,12 +17,12 @@
 - Starts as a full-screen screensaver when the Mac is idle
 - Punches that crack the glass, bloody handprints, nail scratches
 - Optional mouse interaction, horror mode, dark theme, volume control
-- No network requests
+- Tells you in the menu when a new version is out (its only network request: a daily check of GitHub releases)
 
 The interface is in English; Turkish can be picked from the menu bar under **Language / Dil**.
 
 ## Download
-Get `Knock-Knock-1.0.zip` from [Releases](https://github.com/fuzam1111/knock-knock/releases/latest) (Apple Silicon, macOS 13+), unzip and move the app to Applications. Sounds are not included.
+Get `Knock-Knock-1.1.zip` from [Releases](https://github.com/fuzam1111/knock-knock/releases/latest) (Apple Silicon, macOS 13+), unzip and move the app to Applications. Sounds are not included.
 
 The app is not signed with an Apple developer certificate, so macOS blocks it the first time. Open it once, close the warning, then go to **System Settings → Privacy & Security** and click **Open Anyway**. On macOS 13–14 you can instead right-click the app and choose **Open**.
 
@@ -70,10 +70,10 @@ When `index.html` is served in a browser: `Space` mouse mode, `K` horror, `B` pu
 - Mac boştayken tam ekran koruyucu olarak başlar
 - Camı çatlatan yumruk, kanlı el izi, tırnak çiziği
 - İsteğe bağlı fare etkileşimi, korku modu, koyu tema, ses düzeyi
-- İnternete istek atmaz
+- Yeni sürüm çıkınca menüde haber verir (tek ağ isteği: günde bir GitHub sürüm denetimi)
 
 ## Kurulum
-Hazır uygulama: [Releases](https://github.com/fuzam1111/knock-knock/releases/latest) sayfasından `Knock-Knock-1.0.zip` dosyasını indir (Apple Silicon, macOS 13+), aç ve Uygulamalar'a taşı. Uygulama imzasız: ilk açılışta macOS engeller. Uyarıyı kapat, **Sistem Ayarları → Gizlilik ve Güvenlik**'te **Yine de Aç**'a bas (macOS 13–14'te sağ tık → **Aç** da olur).
+Hazır uygulama: [Releases](https://github.com/fuzam1111/knock-knock/releases/latest) sayfasından `Knock-Knock-1.1.zip` dosyasını indir (Apple Silicon, macOS 13+), aç ve Uygulamalar'a taşı. Uygulama imzasız: ilk açılışta macOS engeller. Uyarıyı kapat, **Sistem Ayarları → Gizlilik ve Güvenlik**'te **Yine de Aç**'a bas (macOS 13–14'te sağ tık → **Aç** da olur).
 
 Kaynaktan derlemek için macOS 13+ ve Xcode Command Line Tools gerekir. Yukarıdaki komutları çalıştır; menü çubuğundaki el simgesine tıkla. Sesler depoda yok: yukarıdaki tablodaki dosyaları `ses/` klasörüne koyup yeniden derle.
 
