@@ -10,12 +10,12 @@ export function makeIz() {
     c.style.cssText = `position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;mix-blend-mode:${blend}`;
     document.body.appendChild(c); return c;
   }
-  const kanC = mk('iz-kan', 'multiply'), dripC = mk('iz-damla', 'multiply'), cizC = mk('iz-cizik', 'normal');
-  const kan = kanC.getContext('2d'), drp = dripC.getContext('2d'), ciz = cizC.getContext('2d');
+  const kanC = mk('iz-kan', 'multiply'), dripC = mk('iz-damla', 'multiply'), golC = mk('iz-gol', 'normal'), cizC = mk('iz-cizik', 'normal');
+  const kan = kanC.getContext('2d'), drp = dripC.getContext('2d'), gol = golC.getContext('2d'), ciz = cizC.getContext('2d');
   let dpr = 1;
   function resize() {
     dpr = Math.min(devicePixelRatio || 1, 1.5);
-    for (const [c, x] of [[kanC, kan], [dripC, drp], [cizC, ciz]]) {
+    for (const [c, x] of [[kanC, kan], [dripC, drp], [golC, gol], [cizC, ciz]]) {
       const tmp = document.createElement('canvas'); tmp.width = c.width; tmp.height = c.height;
       if (c.width) tmp.getContext('2d').drawImage(c, 0, 0);
       c.width = Math.round(innerWidth * dpr); c.height = Math.round(innerHeight * dpr);
@@ -42,12 +42,12 @@ export function makeIz() {
       const n = (n1[i * 4] / 255) * .55 + (n2[i * 4] / 255) * .45;
       let a = e * Math.min(1, Math.max(0, (n - .06) * 3.6));
       if (Math.random() < .015) a = Math.min(1, a + .5); // benek
-      d[i * 4] = 92 + Math.random() * 30; d[i * 4 + 1] = 6 + Math.random() * 8; d[i * 4 + 2] = 9 + Math.random() * 8;
+      d[i * 4] = 60 + Math.random() * 26; d[i * 4 + 1] = 3 + Math.random() * 6; d[i * 4 + 2] = 6 + Math.random() * 6;
       d[i * 4 + 3] = a * 255;
     }
     x.putImageData(im, 0, 0); return c;
   });
-  const pat = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = 'rgb(105,10,13)'; x.fillRect(0, 0, 128, 128); return kan.createPattern(c, 'repeat'); })();
+  const pat = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = 'rgb(70,5,9)'; x.fillRect(0, 0, 128, 128); return kan.createPattern(c, 'repeat'); })();
   function stamp(x, y, w, a) {
     const b = brushes[(Math.random() * 4) | 0], s = w * R(.9, 1.15);
     kan.save(); kan.globalAlpha = Math.max(0, Math.min(1, a)); kan.translate(x, y); kan.rotate(R(0, 6.283));
@@ -160,7 +160,7 @@ export function makeIz() {
     lastMark = performance.now();
   }
   function drip(x, y, fw) {
-    const bottom = Math.random() < .4, H = innerHeight;
+    const bottom = Math.random() < .55, H = innerHeight;
     drips.push({ x: x + R(-fw * .3, fw * .3), y, len: bottom ? Math.max(8, H - y) : R(.6, 3.5) * fw, done: 0, v: bottom ? R(45, 85) : R(10, 28), w: Math.random() < .45 ? R(5, 9) : R(2, 3.6), bottom, pw: R(14, 26) }); bloodAmt++;
   }
 
@@ -187,24 +187,98 @@ export function makeIz() {
     // üstte ince (~2px) uca doğru genişleyen (3-4px) damla; opaklık başta 0, uçta .9 (uzadıkça sabit); uç yuvarlak
     const w1 = d.w, w0 = Math.max(1.2, w1 * .45), r = w1 / 2, y0 = d.y, yt = Math.max(y0, d.y + d.done - r);
     const g = x.createLinearGradient(0, y0, 0, yt + r);
-    g.addColorStop(0, 'rgba(98,9,12,0)'); g.addColorStop(1, 'rgba(98,9,12,.9)');
+    g.addColorStop(0, 'rgba(66,4,8,0)'); g.addColorStop(1, 'rgba(66,4,8,.9)');
     x.save(); x.fillStyle = g; x.beginPath();
     x.moveTo(d.x - w0 / 2, y0); x.lineTo(d.x - r, yt); x.arc(d.x, yt, r, Math.PI, 0, true); x.lineTo(d.x + w0 / 2, y0); x.closePath(); x.fill(); x.restore();
   }
-  // alt kenara ulaşan damla: sıçramaz; akıp alt çerçeve boyunca yavaşça yatay yayılan havuz oluşturur
-  const pools = [];
+  // alt kenara ulaşan damla: ince bir çizgi halinde yana yayılır, parçalar birleşir ve tek düz seviye olarak yükselir
+  const pools = []; // yayılan parçalar {x, rx}; yükseklik hepsinde ortak
+  let level = 0, target = 0, golDolu = false;
+  const sources = [], ripples = []; // damla noktaları ve oradaki küçük titreşimler
+  let nextRipple = 0; // yüzeyde sağa sola yürüyen ışık çizgileri ve damla noktaları
   function addPool(d) {
-    const near = pools.find(p => Math.abs(p.x - d.x) < 50);
-    if (near) { near.rxMax = Math.min(near.rxMax + d.pw * .9, 190); near.ryMax = Math.min(near.ryMax + d.w * .5, 16); return; }
-    if (pools.length > 24) pools.shift();
-    pools.push({ x: d.x, rx: d.w * 1.2, ry: d.w * .4, rxMax: d.pw * R(2, 3.4), ryMax: Math.max(5, d.w * R(1, 1.6)) });
+    sources.push(d.x); if (sources.length > 14) sources.shift(); ripples.push({ x: d.x, t: 0 });
+    target = Math.min(innerHeight * .25, Math.max(target, 4) + 1.1);
+    if (!pools.some(p => Math.abs(p.x - d.x) < p.rx)) pools.push({ x: d.x, rx: d.w });
     bloodAmt++; lastMark = performance.now();
   }
-  function drawPool(c, p) {
-    c.save(); c.translate(p.x, innerHeight); c.scale(p.rx, p.ry);
-    const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
-    g.addColorStop(0, 'rgba(98,9,12,.85)'); g.addColorStop(.6, 'rgba(98,9,12,.6)'); g.addColorStop(1, 'rgba(98,9,12,0)');
-    c.fillStyle = g; c.beginPath(); c.arc(0, 0, 1, Math.PI, 0); c.fill(); c.restore();
+  function araliklar() { // üst üste binen parçaları birleştir
+    const r = [];
+    for (const p of [...pools].sort((a, b) => (a.x - a.rx) - (b.x - b.rx))) {
+      const x0 = p.x - p.rx, x1 = p.x + p.rx, son = r[r.length - 1];
+      if (son && x0 <= son[1]) son[1] = Math.max(son[1], x1); else r.push([x0, x1]);
+    }
+    return r;
+  }
+  function drawPools(now, dt) {
+    if (!pools.length && !golDolu) return;
+    const W = innerWidth, H = innerHeight; gol.clearRect(0, 0, W, H); golDolu = pools.length > 0;
+    if (!golDolu || level < .5) return;
+    const iv = araliklar();
+    const t = now / 1000, tirman = Math.min(9, 2 + level * .25); // yan çerçevede hafif yukarı kıvrım (menisküs)
+    // damlaların süzüldüğü noktalarda küçük dalgalanmalar
+    if (now > nextRipple && sources.length) { ripples.push({ x: sources[(Math.random() * sources.length) | 0], t: 0 }); nextRipple = now + R(220, 600); }
+    for (let i = ripples.length - 1; i >= 0; i--) if ((ripples[i].t += dt) > 1.6) ripples.splice(i, 1);
+    const y = x => {
+      let h = level + Math.sin(x * .014 + t * .45) * Math.min(1, level * .12);
+      for (const p of ripples) { const u = Math.abs(x - p.x), on = 4 + p.t * 22; if (u < on + 8) h += Math.cos((u - on) * .45) * Math.exp(-Math.abs(u - on) / 7) * (1 - p.t / 1.6) * Math.min(2.2, level * .25); }
+      h += tirman * (Math.exp(-Math.max(0, x) / 16) + Math.exp(-Math.max(0, W - x) / 16));
+      return H - h;
+    };
+    const g = gol.createLinearGradient(0, H - level - 2, 0, H);
+    g.addColorStop(0, 'rgb(96,5,10)'); g.addColorStop(1, 'rgb(40,0,3)');
+    for (const [a0, a1] of iv) {
+      const sol = a0 <= 0, sag = a1 >= W, x0 = Math.max(0, a0), x1 = Math.min(W, a1), r = Math.min(level * 1.6, (x1 - x0) / 2);
+      const bas = sol ? 0 : x0 + r, son = sag ? W : x1 - r; // çerçeveye değen uç aşağı inmez
+      gol.fillStyle = g; gol.beginPath();
+      if (sol) gol.moveTo(0, H + 2); else { gol.moveTo(x0, H + 2); gol.quadraticCurveTo(x0, y(bas), bas, y(bas)); }
+      for (let x = bas; x < son; x += 3) gol.lineTo(x, y(x));
+      gol.lineTo(son, y(son));
+      if (sag) gol.lineTo(W, H + 2); else gol.quadraticCurveTo(x1, y(son), x1, H + 2);
+      gol.closePath(); gol.fill();
+    }
+    if (level < 3) return;
+    // yalnız üst hatta ince, yumuşak, hafif dalgalı tek ışık çizgisi; titreşimler geçince yine düzleşir
+    gol.lineCap = 'round'; gol.lineJoin = 'round';
+    const alt = Math.min(4, level * .35);
+    for (const [a0, a1] of iv) {
+      const x0 = a0 <= 0 ? 0 : a0 + level * 1.6, x1 = a1 >= W ? W : a1 - level * 1.6; if (x1 - x0 < 8) continue;
+      gol.beginPath();
+      for (let x = x0; ; x = Math.min(x1, x + 3)) { const yy = y(x) + alt + Math.sin(x * .031 - t * .7) * .5; x === x0 ? gol.moveTo(x, yy) : gol.lineTo(x, yy); if (x >= x1) break; }
+      gol.strokeStyle = 'rgba(255,200,200,.18)'; gol.lineWidth = 4; gol.stroke();
+      gol.strokeStyle = 'rgba(255,236,236,.75)'; gol.lineWidth = 1.5; gol.stroke();
+    }
+  }
+  /* ---------- sıçrama: kanlı cama yumruk inince mürekkep gibi noktalar saçılır ---------- */
+  const drops = [];
+  function splash(x, y, guc = 1) {
+    for (let i = 0, n = Math.round(70 * guc); i < n; i++) {
+      const a = R(0, 6.283), u = Math.random(), d = 30 + u * u * 300 * guc, buyuk = Math.random() < .12;
+      drops.push({ x0: x + Math.cos(a) * R(6, 40), y0: y + Math.sin(a) * R(6, 40), x1: x + Math.cos(a) * d, y1: y + Math.sin(a) * d + R(0, 22),
+        r: buyuk ? R(3.5, 7.5) : R(.8, 2.8), t: 0, dur: R(.07, .2) });
+    }
+    bloodAmt++; lastMark = performance.now();
+  }
+  function landDrop(p) {
+    const dx = p.x1 - p.x0, dy = p.y1 - p.y0, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, tail = p.r * R(1.5, 5);
+    kan.save(); kan.fillStyle = 'rgba(66,4,8,.93)';
+    kan.beginPath(); kan.moveTo(p.x1 - ux * tail, p.y1 - uy * tail); // geliş yönünde sivri kuyruk
+    kan.lineTo(p.x1 - uy * p.r * .7, p.y1 + ux * p.r * .7); kan.lineTo(p.x1 + uy * p.r * .7, p.y1 - ux * p.r * .7); kan.fill();
+    kan.beginPath(); kan.ellipse(p.x1, p.y1, p.r * R(1, 1.35), p.r * R(.8, 1), Math.atan2(uy, ux), 0, 6.2832); kan.fill();
+    for (let i = 0; i < 3; i++) if (Math.random() < .35) { const e = R(1.5, 5) * p.r; kan.beginPath(); kan.arc(p.x1 + ux * e + R(-4, 4), p.y1 + uy * e + R(-4, 4), R(.5, 1.3), 0, 6.2832); kan.fill(); }
+    kan.restore();
+    if (p.r > 5 && Math.random() < .35) drip(p.x1, p.y1, p.r * 2);
+  }
+  function tickDrops(dt) {
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const p = drops[i]; p.t += dt; const q = p.t / p.dur;
+      if (q >= 1) { landDrop(p); drops.splice(i, 1); continue; }
+      const x = p.x0 + (p.x1 - p.x0) * q, y = p.y0 + (p.y1 - p.y0) * q;
+      drp.save(); drp.strokeStyle = 'rgba(66,4,8,.85)'; drp.lineWidth = p.r * 1.4; drp.beginPath();
+      drp.moveTo(x - (p.x1 - p.x0) * .12, y - (p.y1 - p.y0) * .12); drp.lineTo(x, y); drp.stroke(); drp.restore();
+      const mx = Math.abs(p.x1 - p.x0) * .12 + p.r * 2, my = Math.abs(p.y1 - p.y0) * .12 + p.r * 2;
+      dRect = grow(dRect, x - mx, y - my, x + mx, y + my);
+    }
   }
   let dRect = null; // önceki karede damla katmanına çizilen alan (yalnız orası temizlenir)
   const grow = (r, x0, y0, x1, y1) => r ? [Math.min(r[0], x0), Math.min(r[1], y0), Math.max(r[2], x1), Math.max(r[3], y1)] : [x0, y0, x1, y1];
@@ -227,11 +301,10 @@ export function makeIz() {
       if (fin) { if (d.bottom) addPool(d); drips.splice(i, 1); }
       else dRect = grow(dRect, d.x - d.w, d.y, d.x + d.w, d.y + d.done + d.w);
     }
-    for (let i = pools.length - 1; i >= 0; i--) {
-      const p = pools[i]; p.rx = Math.min(p.rxMax, p.rx + dt * 12); p.ry = Math.min(p.ryMax, p.ry + dt * 1.6);
-      if (p.rx >= p.rxMax - .5 && p.ry >= p.ryMax - .2) { drawPool(kan, p); pools.splice(i, 1); } // bitince kan katmanına pişir
-      else { drawPool(drp, p); dRect = grow(dRect, p.x - p.rx, innerHeight - p.ry, p.x + p.rx, innerHeight); }
-    }
+    for (const p of pools) if (p.rx < innerWidth) p.rx += dt * 60;
+    level += Math.min(Math.max(0, target - level), dt * 2.5);
+    drawPools(now, dt);
+    tickDrops(dt);
     tickRepair(now);
   }
   /* ---------- silme (ekran temizle animasyonu) ---------- */
@@ -270,12 +343,13 @@ export function makeIz() {
     if (k > .4) {
       for (let i = drips.length - 1; i >= 0; i--) { const d = drips[i]; // fırçanın değdiği damlayı (boyu boyunca) sil
         if (Math.abs(d.x - b[0]) < w * .55 + d.w && b[1] + w * .5 > d.y && b[1] - w * .5 < d.y + d.done) drips.splice(i, 1); }
-      for (let i = pools.length - 1; i >= 0; i--) { const p = pools[i]; if (Math.abs(p.x - b[0]) < w * .6 + p.rx * .5 && innerHeight - b[1] < w * .6) pools.splice(i, 1); }
+      if (pools.length && innerHeight - b[1] < w * .6 + level) { // alttaki kana değen fırça seviyeyi indirir
+        target *= .93; level = Math.min(level, target); if (target < 2) { pools.length = 0; level = target = 0; } }
     }
     lastMark = performance.now();
   }
   const wipeC = (x, c) => { x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height); x.restore(); };
-  function clearBlood() { wipeC(kan, kanC); wipeC(drp, dripC); drips.length = 0; pools.length = 0; bloodAmt = 0; dRect = null; }
+  function clearBlood() { wipeC(kan, kanC); wipeC(drp, dripC); wipeC(gol, golC); drips.length = 0; drops.length = 0; sources.length = 0; ripples.length = 0; pools.length = 0; level = target = 0; bloodAmt = 0; dRect = null; }
   function clearGlass() { wipeC(ciz, cizC); cracks.length = 0; }
   function clear() { clearBlood(); clearGlass(); }
 
@@ -315,5 +389,5 @@ export function makeIz() {
     for (let i = 3; i < d.length; i += 4) if (d[i] > 6) n++;
     return n > 2;
   }
-  return { crack, handprint, bloodStroke, scratch, wipe, smudge, bloodLeft, hasBlood: () => bloodAmt > 0, tick, clear, clearBlood, clearGlass, repair, setKoyu, canvases: [kanC, dripC, cizC, glowC] };
+  return { crack, splash, handprint, bloodStroke, scratch, wipe, smudge, bloodLeft, hasBlood: () => bloodAmt > 0, tick, clear, clearBlood, clearGlass, repair, setKoyu, canvases: [kanC, dripC, golC, cizC, glowC] };
 }

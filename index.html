@@ -214,10 +214,10 @@ const G={
     S({dur:rnd(.07,.14)}));if(Math.random()<.25)s.push(S({dur:rnd(.2,.4)}))}
   s.push(S({dur:.9,d:E+.5}),S({dur:2.4,d:rnd(2.5,3.5),pose:'relax',yaw:0}));return s},
  // Kanlı el: birkaç farklı yere tokatlar (her biri el izi), bazen çılgınca sürter; her sürtme eski izleri gerçekten bozar
- smear:(x,y,o={})=>{const n=o.n||1,lo=o.lo??-.85,hi=o.hi??.85,s=[];if(o.delay)s.push(S({dur:o.delay}));
-  s.push(S({dur:rnd(1.2,1.6),x,y,d:.35,pose:'open'}));let cx=x,cy=y;
-  for(let i=0;i<n;i++){if(i>0){cx=rnd(lo,hi);cy=rnd(-.1,.6);s.push(S({dur:rnd(.3,.5),x:cx,y:cy,d:rnd(.25,.4),pose:'open',e:'io'}))}
-   s.push(S({dur:.3,d:.008,pose:'press',e:'in',hit:{sfx:'slap',p:1,stamp:'blood',shake:.25}}),S({dur:rnd(.2,.5)}))}
+ smear:(x,y,o={})=>{const n=o.n||1,lo=o.lo??-.85,hi=o.hi??.85,s=[],fist=Math.random()<.08,sg=hi<0?1:-1,acik=fist?'hammer':'open',bas=fist?'hammer':'press';if(o.delay)s.push(S({dur:o.delay}));
+  s.push(S({dur:rnd(1.2,1.6),x,y,d:.35,pose:acik,yaw:fist?sg*1.35:0}));let cx=x,cy=y;
+  for(let i=0;i<n;i++){if(i>0){cx=rnd(lo,hi);cy=rnd(-.1,.6);s.push(S({dur:rnd(.3,.5),x:cx,y:cy,d:rnd(.25,.4),pose:acik,e:'io'}))}
+   s.push(S({dur:.3,d:.008,pose:bas,e:'in',hit:{sfx:'slap',p:1,stamp:'blood',shake:.25}}),S({dur:rnd(.2,.5)}))}
   if(!o.frantic)s.push(S({dur:rnd(2.6,3.8),y:cy-rnd(.5,.85),x:cx+rnd(-.1,.1),d:.01,pose:'slide',e:'io',trail:'blood'}));
   else{const m=3+Math.floor(Math.random()*3);for(let j=0;j<m;j++)s.push(S({dur:rnd(.35,.6),x:rnd(lo,hi),y:clamp(cy+rnd(-.45,.3),-.5,.7),d:.01,pose:'slide',e:'io',trail:'blood'}))}
   s.push(S({dur:.4}),S({dur:2,d:rnd(1.5,2.5),pose:'relax'}));return s},
@@ -255,7 +255,7 @@ const G={
 };
 const W={press:3,slide:3,knock:2,draw:1.5,claw:1.2,vanish:1,lean:2,open:1};
 function pick(){let s=0;for(const k in W)s+=W[k];let r=Math.random()*s;for(const k in W){r-=W[k];if(r<0)return k}return 'press'}
-function run(h,steps){h.queue=steps;h.step=null}
+function run(h,steps){if(steps[0]&&steps[0].yaw===undefined)steps[0].yaw=0;h.queue=steps;h.step=null}
 function ease(e,t){if(e==='in')return t*t*t;if(e==='out')return 1-Math.pow(1-t,3);return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2}
 function sfxOf(x){return typeof x==='string'?{name:x}:x}
 function stepHand(h,now){
@@ -386,13 +386,20 @@ const TIPS=['index-finger-tip','middle-finger-tip','ring-finger-tip','pinky-fing
 let shake=0,appr=0,apprT=0,apprHold=0;const shakeEls=[canvas,...Iz.canvases];
 function shakeTick(dt){shake*=Math.exp(-dt*16);const a=shake>.3?shake:0;
  const tr=a?`translate(${rnd(-a,a).toFixed(1)}px,${rnd(-a,a).toFixed(1)}px)`:'';shakeEls.forEach(e=>e.style.transform=tr)}
+// el yan dönmüş mü (çekiç yumruk)? o zaman yalnız alt kenar cama değer
+const edgeOn=h=>Math.abs(h.rv.y)>.6;
+const EDGE=['wrist','pinky-finger-metacarpal','pinky-finger-phalanx-proximal','pinky-finger-phalanx-intermediate'];
 function fireHit(h,hit){
  const pxcm=pxPerCm(),sc=h.root.scale.x;
  if(hit.sfx)Ses.play(hit.sfx,{p:hit.p??1,x:h.rootN?h.rootN.x:0,first:hit.first});
+ if(hit.sfx==='bang'&&Iz.bloodLeft()){const c=px(h.bones[hit.at||'middle-finger-phalanx-proximal']);Iz.splash(c[0],c[1],Math.min(1.2,hit.p??1))}
  if(hit.repair)Iz.repair(innerWidth/2,innerHeight/2,3.2)
  if(hit.shake)shake=Math.max(shake,.22*pxcm*hit.shake);
  if(hit.crack){const c=px(h.bones[hit.at||'middle-finger-phalanx-proximal']);Iz.crack(c[0],c[1],(9+13*Math.min(1,hit.p??1))*pxcm*rnd(.8,1.1))}
- if(hit.stamp==='blood'){
+ if(hit.stamp==='blood'&&edgeOn(h)){
+  // yumruk duruşu: cama yalnız elin alt kenarı (serçe parmak tarafı) değer, başparmak havada kalır
+  const e=EDGE.map(n=>px(h.bones[n]));Iz.handprint(e,[e],2.3*pxcm)}
+ else if(hit.stamp==='blood'){
   const P=n=>px(h.bones[n]),fw=1.8*pxcm;
   const palm=['wrist','thumb-metacarpal','thumb-phalanx-proximal','index-finger-phalanx-proximal','middle-finger-phalanx-proximal','ring-finger-phalanx-proximal','pinky-finger-phalanx-proximal','pinky-finger-metacarpal'].map(P);
   const fingers=FINGERS.map(f=>['-phalanx-proximal','-phalanx-intermediate','-phalanx-distal','-tip'].map(k=>P(f+k)));
@@ -423,7 +430,8 @@ function handFx(h,now){
   if(!Iz.bloodLeft()){h.queue=h.queue.filter(q=>q.final);h.step=null;h.trail=null;return}}
  if(!h.trail)return;
  let pts;
- if(h.trail.type==='blood')pts=[...TIPS,'thumb-tip','index-finger-phalanx-proximal','ring-finger-phalanx-proximal','wrist'].map((n,i)=>{const o=h.bones[n];if(o.getWorldPosition(_v).z<-tol)return null;const p=px(o);p[2]=i<5?fw:fw*2.2;return p});
+ if(h.trail.type==='blood'&&edgeOn(h))pts=EDGE.map(n=>{const o=h.bones[n];if(o.getWorldPosition(_v).z<-tol)return null;const p=px(o);p[2]=fw*1.4;return p});
+ else if(h.trail.type==='blood')pts=[...TIPS,'thumb-tip','index-finger-phalanx-proximal','ring-finger-phalanx-proximal','wrist'].map((n,i)=>{const o=h.bones[n];if(o.getWorldPosition(_v).z<-tol)return null;const p=px(o);p[2]=i<5?fw:fw*2.2;return p});
  else if(h.trail.type==='scratch')pts=[...TIPS,'thumb-tip'].map(n=>px(h.bones[n])); // 4 parmak + başparmak, hep cama değer
  else pts=[px(h.bones['middle-finger-phalanx-proximal'])];
  const last=h.trail.last;
