@@ -8,6 +8,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #hint{position:fixed;bottom:22px;left:0;right:0;text-align:center;font-size:11px;letter-spacing:.3em;opacity:.3;color:#000;z-index:5;pointer-events:none}
 body.active{cursor:none}
 body.app #ui,body.app #hint{display:none}
+body.ayar #ui>button,body.ayar #hint{display:none}
 .tb{cursor:pointer;border:1px solid #222;border-radius:999px;padding:7px 16px;background:rgba(255,255,255,.35);color:#222;font:inherit}.tb.on{background:#111;color:#fff}
 #pnl{display:none;margin-top:8px;padding:12px 14px;background:rgba(255,255,255,.82);backdrop-filter:blur(8px);border:1px solid #222;border-radius:14px;width:230px;color:#222}
 #pnl.open{display:block}#pnl label{display:block;margin:8px 0 2px;font-size:12px;display:flex;justify-content:space-between}
@@ -291,7 +292,7 @@ PR.forEach(p=>{if(saved[p[0]]!==undefined)p[6].value=saved[p[0]];
  i.onmouseup=()=>i.blur();l.append(sp,v);pnl.append(l,i);p.push(i,v)});
 const rs=document.createElement('button');rs.textContent=tx('Reset','Sıfırla');rs.onclick=()=>{PR.forEach(p=>{p[6].value=p[5];p[7].value=p[5];p[8].textContent=(+p[5]).toFixed(2)});localStorage.removeItem('camel-ayar');saved={}};pnl.append(rs);
 document.getElementById('btn2').onclick=e=>{e.stopPropagation();pnl.classList.toggle('open')};
-if(AYAR){pnl.classList.add('open');document.getElementById('bV').style.display='none'}
+if(AYAR){document.body.classList.add('ayar');pnl.classList.add('open')}
 function moveTo(cx,cy){const nx=cx/innerWidth*2-1,ny=-(cy/innerHeight)*2+1;vel=Math.min(60,Math.hypot(nx-mouse.x,ny-mouse.y)*400+vel*.5);mouse.x=nx;mouse.y=ny;lastMove=performance.now()}
 function clickAt(cx,cy){moveTo(cx,cy);if(!active)return;B.touchPt={x:mouse.x,y:mouse.y};run(B,G.touch())}
 addEventListener('pointerdown',()=>Ses.force(),true); // elle basılan her şey sesli
