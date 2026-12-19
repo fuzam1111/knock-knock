@@ -8,6 +8,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/web"
 swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos13.0" KnockKnock.swift -o "$APP/Contents/MacOS/KnockKnock" -framework Cocoa -framework WebKit -framework IOKit
 cp Info.plist "$APP/Contents/"
+cp -R "$W/LICENSE" "$W/licenses" "$APP/Contents/Resources/"
 cp "$W/index.html" "$W/ses.js" "$W/iz.js" "$APP/Contents/Resources/web/"
 cp -R "$W/lib" "$W/modeller" "$APP/Contents/Resources/web/"
 # Ses dosyaları depoda yok (bkz. README); ses/ içinde MP3 varsa pakete eklenir
