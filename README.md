@@ -21,7 +21,12 @@
 
 The app interface is currently in Turkish.
 
-## Install
+## Download
+Get `Knock-Knock-1.0.zip` from [Releases](https://github.com/fuzam1111/knock-knock/releases/latest) (Apple Silicon, macOS 13+), unzip and move the app to Applications. Sounds are not included.
+
+The app is not signed with an Apple developer certificate, so macOS blocks it the first time. Open it once, close the warning, then go to **System Settings → Privacy & Security** and click **Open Anyway**. On macOS 13–14 you can instead right-click the app and choose **Open**.
+
+## Build from source
 Requires macOS 13+ and the Xcode Command Line Tools (`xcode-select --install`).
 
 ```bash
@@ -68,7 +73,9 @@ When `index.html` is served in a browser: `Space` mouse mode, `K` horror, `B` pu
 - İnternete istek atmaz
 
 ## Kurulum
-macOS 13+ ve Xcode Command Line Tools gerekir. Yukarıdaki komutları çalıştır; menü çubuğundaki el simgesine tıkla. Sesler depoda yok: yukarıdaki tablodaki dosyaları `ses/` klasörüne koyup yeniden derle.
+Hazır uygulama: [Releases](https://github.com/fuzam1111/knock-knock/releases/latest) sayfasından `Knock-Knock-1.0.zip` dosyasını indir (Apple Silicon, macOS 13+), aç ve Uygulamalar'a taşı. Uygulama imzasız: ilk açılışta macOS engeller. Uyarıyı kapat, **Sistem Ayarları → Gizlilik ve Güvenlik**'te **Yine de Aç**'a bas (macOS 13–14'te sağ tık → **Aç** da olur).
+
+Kaynaktan derlemek için macOS 13+ ve Xcode Command Line Tools gerekir. Yukarıdaki komutları çalıştır; menü çubuğundaki el simgesine tıkla. Sesler depoda yok: yukarıdaki tablodaki dosyaları `ses/` klasörüne koyup yeniden derle.
 
 ## Kısayollar
 Menü açıkken `1`–`6` olayları tetikler; `Esc` ön plan modundan çıkar.
